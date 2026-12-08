@@ -59,16 +59,30 @@ export function releaseDecision(cases: Evaluation[], policy: Policy) {
     { title: 'Mandatory rubric coverage', threshold: '100%', measured: metricValue(summary.coverage), state: summary.coverage.value === null ? 'Review' : summary.coverage.value === 1 ? 'Pass' : 'Hold',
       rationale: `${summary.coverage.numerator}/${summary.coverage.denominator} applicable checks completed. Pending checks block release.` },
   ]
+  const incomplete = {
+    task: cases.some(record => ['Pending', 'N/A'].includes(record.assessments['Task completion'].status)),
+    grounded: cases.some(record => record.reference !== null && (
+      !record.claims.length || record.claims.some(claim => claim.supported === null) ||
+      ['Pending', 'N/A'].includes(record.assessments.Groundedness.status)
+    )),
+  }
+
   for (const key of ['task', 'grounded'] as const) {
     const metric = summary[key]
     const target = policy[key]
     const valid = target !== null && Number.isFinite(target) && target >= 0 && target <= 100
+    const reason = !valid ? 'Enter a valid team threshold.'
+      : metric.value === null ? 'Required quality evidence is unavailable.'
+      : incomplete[key] ? 'Required quality evidence is incomplete.'
+      : metric.value >= target / 100 ? 'Meets the team threshold.'
+      : 'Below the team threshold. Review the result before approval.'
+    const passed = valid && metric.value !== null && !incomplete[key] && metric.value >= target / 100
     gates.push({
       title: metricDefinitions[key].title,
       threshold: valid ? `≥ ${target}%` : 'Set 0–100%',
       measured: metricValue(metric),
-      state: valid && metric.value !== null && metric.value * 100 >= target ? 'Pass' : 'Review',
-      rationale: `${metric.numerator}/${metric.denominator}. ${metricDefinitions[key].description}`,
+      state: passed ? 'Pass' : 'Review',
+      rationale: `${metric.numerator}/${metric.denominator}. ${metricDefinitions[key].description} ${reason}`,
     })
   }
   const state: GateState = gates.some(gate => gate.state === 'Hold') ? 'Hold' : gates.every(gate => gate.state === 'Pass') ? 'Pass' : 'Review'

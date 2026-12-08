@@ -86,7 +86,7 @@ On a minimal Linux machine, install browser system dependencies with `npx playwr
 
 1. **Overview** shows fixture quality signals for all responses or one variant. Follow the KPI links to their evidence scope.
 2. **Evaluations** opens the exact prompt, authored answer, reference, claim checks, and rubric judgments. The benchmark represents a support assistant for workspace members.
-3. **Failure Explorer** filters by severity, category, variant, and resolution. Filter selections and case detail are shareable in the URL.
+3. **Failure Explorer** filters by severity, category, variant, and resolution. Evaluations honors the same filters. Choosing severity, category, or resolution limits either view to flagged responses. Filters combine with search and variant, and shared case links open details only for cases in the filtered results.
 4. **Experiment Comparison** compares two illustrative prompt strategies on ten paired scenarios, with counts and task-success intervals.
 5. **Product Roadmap** connects severity, confidence, impact, and effort to specific evidence.
 6. **Release Decision** applies editable quality targets to a selected variant. Candidate starts on Hold because accessibility review is incomplete. Baseline has unresolved high-severity findings.
@@ -104,7 +104,13 @@ Dataset v1.0.0 and Support response rubric 1.0 are in [src/fixtures.ts](src/fixt
 
 Empty scope and applicable metrics without completed evidence read **Unknown**. Reference-free tasks are **N/A** for groundedness and excluded from applicable coverage. Safety and accessibility show review findings scoped to an example. Latency is unknown for all records. Comparison reports observed percentage-point differences and separate 95% Wilson intervals for task-success proportions.
 
-Default team policy requires zero open high-severity risks, full coverage, at least 90% task success, and at least 95% groundedness. High severity and incomplete coverage trigger Hold. Missing evidence, invalid thresholds, and quality shortfalls require Review unless a Hold already applies. Every gate must pass for Pass. Threshold changes are kept in memory for the current app session.
+Default team policy requires zero open high-severity risks, full applicable coverage, at least 90% task success, and at least 95% groundedness.
+
+- **Hold** blocks release when there is an unresolved high-severity finding or mandatory rubric coverage is measurably incomplete. Hold takes precedence over Review.
+- **Review** leaves approval pending. A measured quality result below its threshold, an invalid threshold, or missing required evidence triggers Review when no Hold applies. Task completion needs a completed check per response, and each referenced response needs completed rubric and claim checks. Reference-free responses remain N/A for groundedness.
+- **Pass** indicates that every gate has evidence and meets the team policy for the selected demonstration variant.
+
+Threshold changes are kept in memory for the current app session.
 
 ## Verification and limitations
 

@@ -83,18 +83,19 @@ const severities = ['High', 'Medium', 'Low']
 
 export function Explorer({ failures = false }: { failures?: boolean }) {
   const [params, setParams] = useSearchParams()
-  const detailTrigger = useRef<HTMLElement | null>(null)
+  const detailTrigger = useRef<HTMLButtonElement>(null)
   const scope = variants.find(variant => variant === params.get('variant')) ?? 'All'
   const category = categories.find(value => value === params.get('category')) ?? 'All'
   const severity = severities.find(value => value === params.get('severity')) ?? 'All'
   const resolution = ['Resolved', 'Unresolved'].find(value => value === params.get('resolution')) ?? 'All'
   const query = params.get('q') ?? ''
-  const selected = evaluations.find(record => record.id === params.get('case'))
+  const onlyFindings = failures || [category, severity, resolution].some(value => value !== 'All')
   const filtered = selectCases(evaluations, scope).filter(record => {
     const failure = record.failure
     const matches = `${record.id} ${record.topic} ${record.prompt}`.toLowerCase().includes(query.trim().toLowerCase())
-    return matches && (!failures || (failure && (category === 'All' || category === failure.category) && (severity === 'All' || severity === failure.severity) && (resolution === 'All' || (resolution === 'Resolved') === failure.resolved)))
+    return matches && (!onlyFindings || (failure && (category === 'All' || category === failure.category) && (severity === 'All' || severity === failure.severity) && (resolution === 'All' || (resolution === 'Resolved') === failure.resolved)))
   })
+  const selected = filtered.find(record => record.id === params.get('case'))
 
   function change(key: string, value: string, replace = true) {
     const next = new URLSearchParams(params)
@@ -114,18 +115,16 @@ export function Explorer({ failures = false }: { failures?: boolean }) {
       <div className="filters">
         <Field label="Search cases"><Input value={query} placeholder="Case ID or topic" onChange={(_, data) => change('q', data.value)} /></Field>
         <VariantSelect all value={scope} onChange={value => change('variant', value)} />
-        {failures && <>
-          <Field label="Severity"><Select value={severity} onChange={(_, data) => change('severity', data.value)}><option value="All">All severities</option>{severities.map(value => <option key={value}>{value}</option>)}</Select></Field>
-          <Field label="Category"><Select value={category} onChange={(_, data) => change('category', data.value)}><option value="All">All categories</option>{categories.map(value => <option key={value}>{value}</option>)}</Select></Field>
-          <Field label="Resolution"><Select value={resolution} onChange={(_, data) => change('resolution', data.value)}><option value="All">Any resolution</option><option>Unresolved</option><option>Resolved</option></Select></Field>
-        </>}
+        <Field label="Severity"><Select value={severity} onChange={(_, data) => change('severity', data.value)}><option value="All">All severities</option>{severities.map(value => <option key={value}>{value}</option>)}</Select></Field>
+        <Field label="Category"><Select value={category} onChange={(_, data) => change('category', data.value)}><option value="All">All categories</option>{categories.map(value => <option key={value}>{value}</option>)}</Select></Field>
+        <Field label="Resolution"><Select value={resolution} onChange={(_, data) => change('resolution', data.value)}><option value="All">Any resolution</option><option>Unresolved</option><option>Resolved</option></Select></Field>
         <Button appearance="subtle" onClick={() => setParams({}, { replace: true })}>Clear filters</Button>
       </div>
-      <div className="list-heading"><h2 id="list-title">{failures ? 'Flagged responses' : 'Benchmark responses'}</h2><span role="status">{count(filtered.length, 'response')}</span></div>
+      <div className="list-heading"><h2 id="list-title">{onlyFindings ? 'Flagged responses' : 'Benchmark responses'}</h2><span role="status">{count(filtered.length, 'response')}</span></div>
       {filtered.length ? <div className="table-wrap" tabIndex={0} role="region" aria-label="Case results"><table><thead><tr><th scope="col">Case</th><th scope="col">Variant</th><th scope="col">{failures ? 'Category' : 'Task completion'}</th><th scope="col">{failures ? 'Severity' : 'Groundedness'}</th><th scope="col">{failures ? 'Resolution' : 'Accessibility'}</th></tr></thead>
-        <tbody>{filtered.map(record => <tr key={record.id}><th scope="row"><Button className="case-button" appearance="transparent" onClick={event => { detailTrigger.current = event.currentTarget; change('case', record.id, false) }}><span><small>{record.id}</small>{record.topic}</span><ArrowUpRight size={15} aria-hidden="true" /></Button></th><td>{record.variant}</td><td>{failures ? record.failure?.category : <StatusBadge status={record.assessments['Task completion'].status} />}</td><td><StatusBadge status={failures ? record.failure!.severity : record.assessments.Groundedness.status} /></td><td><StatusBadge status={failures ? (record.failure!.resolved ? 'Resolved' : 'Unresolved') : record.assessments.Accessibility.status} /></td></tr>)}</tbody></table></div> : <p className="empty">No responses match the current filters.</p>}
+        <tbody>{filtered.map(record => <tr key={record.id}><th scope="row"><Button className="case-button" appearance="transparent" ref={selected?.id === record.id ? detailTrigger : undefined} onClick={() => change('case', record.id, false)}><span><small>{record.id}</small>{record.topic}</span><ArrowUpRight size={15} aria-hidden="true" /></Button></th><td>{record.variant}</td><td>{failures ? record.failure?.category : <StatusBadge status={record.assessments['Task completion'].status} />}</td><td><StatusBadge status={failures ? record.failure!.severity : record.assessments.Groundedness.status} /></td><td><StatusBadge status={failures ? (record.failure!.resolved ? 'Resolved' : 'Unresolved') : record.assessments.Accessibility.status} /></td></tr>)}</tbody></table></div> : <p className="empty">No responses match the current filters.</p>}
     </section>
-    {selected && <CaseDrawer record={selected} close={() => { change('case', ''); detailTrigger.current?.focus() }} />}
+    {selected && <CaseDrawer record={selected} close={() => { detailTrigger.current?.focus(); change('case', '') }} />}
   </>
 }
 
@@ -195,7 +194,7 @@ export function Decision({ policy, setPolicy, variant, setVariant }: { policy: P
   const cases = selectCases(evaluations, variant)
   const { state, gates } = releaseDecision(cases, policy)
   const Icon = state === 'Pass' ? CheckCircle2 : CircleAlert
-  const explanation = { Pass: 'All four gates pass for this fixture variant.', Review: 'Review the thresholds or collect the missing evidence before making a release decision.', Hold: 'Resolve blocking risks or complete outstanding mandatory checks before release.' }
+  const explanation = { Pass: 'All four gates pass. This variant qualifies under the demonstration policy.', Review: 'Approval is pending. Address below-target quality, unavailable evidence, or invalid thresholds.', Hold: 'Release is blocked. Resolve high-severity risks and finish any pending mandatory checks.' }
 
   return <>
     <PageHeading title="Release decision" description="Apply an explicit team policy to the evidence for a selected prompt variant." />
@@ -214,7 +213,7 @@ export function Decision({ policy, setPolicy, variant, setVariant }: { policy: P
       <div className="table-wrap" role="region" tabIndex={0} aria-label="Release gate evidence"><table><thead><tr><th scope="col">Criterion</th><th scope="col">Threshold</th><th scope="col">Measured</th><th scope="col">Decision</th><th scope="col">Rationale</th></tr></thead><tbody>
         {gates.map((gate, index) => <tr key={gate.title}><th scope="row"><Link to={index === 0 ? `/failures?variant=${variant}&severity=High&resolution=Unresolved` : evidence(variant)}>{gate.title}</Link></th><td>{gate.threshold}</td><td>{gate.measured}</td><td><StatusBadge status={gate.state} /></td><td>{gate.rationale}</td></tr>)}
       </tbody></table></div>
-      <p className="method-note">Hold takes precedence over Review. A Pass requires all gates to pass. This decision applies to the curated demonstration dataset.</p>
+      <p className="method-note">Hold takes precedence when an unresolved high-severity risk or incomplete mandatory coverage is known. With no Hold, a below-target quality result, unavailable evidence, or an invalid threshold requires Review. Pass requires documented evidence for every gate.</p>
     </section>
     <Link className="tail-link spaced" to="/roadmap">View roadmap priorities <ArrowRight size={17} aria-hidden="true" /></Link>
   </>

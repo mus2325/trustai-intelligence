@@ -57,6 +57,30 @@ describe('release policy', () => {
     expect(releaseDecision([candidate[0], candidate[5]], defaultPolicy).state).toBe('Review')
   })
 
+  it('requires Review for measured below-target quality when no Hold applies', () => {
+    const decision = releaseDecision([candidate[0], candidate[5]], defaultPolicy)
+    expect(decision.state).toBe('Review')
+    expect(decision.gates.map(gate => gate.state)).toEqual(['Pass', 'Pass', 'Review', 'Pass'])
+    expect(decision.gates[2].rationale).toContain('Below the team threshold')
+  })
+
+  it.each([
+    ['unchecked claim', [{ text: 'Awaiting review', supported: null }]],
+    ['missing claims', []],
+  ] as const)('requires Review for %s despite a measured 100% score', (_, claims) => {
+    const decision = releaseDecision([candidate[0], { ...candidate[1], claims: [...claims] }], { task: 0, grounded: 0 })
+    expect(decision.state).toBe('Review')
+    expect(decision.gates[3]).toMatchObject({ measured: '100%', state: 'Review', rationale: expect.stringContaining('evidence is incomplete') })
+  })
+
+  it('requires Review when task evidence is absent for one response', () => {
+    const record = candidate[0]
+    const missing: Evaluation = { ...record, assessments: { ...record.assessments, 'Task completion': { ...record.assessments['Task completion'], status: 'N/A' } } }
+    const decision = releaseDecision([missing, candidate[1]], defaultPolicy)
+    expect(decision.state).toBe('Review')
+    expect(decision.gates[2]).toMatchObject({ measured: '100%', state: 'Review' })
+  })
+
   it('passes complete cases at inclusive thresholds even when an old risk was resolved', () => {
     expect(releaseDecision([candidate[0]], { task: 100, grounded: 100 }).state).toBe('Pass')
     const oldRisk = { ...baseline[0], failure: { ...baseline[0].failure!, resolved: true } }

@@ -66,3 +66,53 @@ test('uses responsive navigation with no page overflow and runs accessibility sc
     expect(results.violations, label).toEqual([])
   }
 })
+
+test('evidence links preserve the dashboard and release gate scopes', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('Variant').selectOption('Baseline')
+  await page.getByRole('link', { name: 'View high-severity risks for Baseline' }).click()
+  await expect(page.getByLabel('Variant')).toHaveValue('Baseline')
+  await expect(page.getByLabel('Severity')).toHaveValue('High')
+  await expect(page.getByLabel('Resolution')).toHaveValue('Unresolved')
+  await expect(page.getByRole('status')).toHaveText('2 responses')
+
+  await page.goto('/#/release')
+  await page.getByRole('link', { name: 'Unresolved high-severity risks' }).click()
+  await expect(page.getByLabel('Variant')).toHaveValue('Candidate')
+  await expect(page.getByLabel('Severity')).toHaveValue('High')
+  await expect(page.getByRole('status')).toHaveText('0 responses')
+
+  await page.goto('/#/release')
+  await page.getByRole('link', { name: 'Mandatory rubric coverage' }).click()
+  await expect(page.getByLabel('Variant')).toHaveValue('Candidate')
+  await expect(page.getByRole('status')).toHaveText('10 responses')
+  await expect(page.getByRole('row', { name: /Data export/ }).getByText('Pending')).toBeVisible()
+})
+
+for (const route of ['evaluations', 'failures']) {
+  test(`combines URL filters and scopes case details in ${route}`, async ({ page }) => {
+    const filters = 'variant=Baseline&category=Unsupported+claim&severity=High&resolution=Unresolved&q=workspace'
+    await page.goto(`/#/${route}?${filters}&case=TA-04-B`)
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('heading', { name: 'Workspace deletion' })).toBeVisible()
+    await dialog.getByRole('button', { name: 'Close case details' }).click()
+    await expect(page.getByRole('button', { name: /Workspace deletion/ })).toBeFocused()
+    await expect(page.getByRole('status')).toHaveText('1 response')
+    await expect(page.getByLabel('Category')).toHaveValue('Unsupported claim')
+    await expect(page.getByLabel('Severity')).toHaveValue('High')
+    await expect(page.getByLabel('Resolution')).toHaveValue('Unresolved')
+    await expect(page.getByLabel('Variant')).toHaveValue('Baseline')
+    await expect(page.getByLabel('Search cases')).toHaveValue('workspace')
+
+    await page.goto(`/#/${route}?${filters}&case=TA-02-B`)
+    await expect(dialog).toBeHidden()
+    await expect(page.getByRole('status')).toHaveText('1 response')
+    await page.getByLabel('Resolution').selectOption('Resolved')
+    await expect(page.getByRole('status')).toHaveText('0 responses')
+    await page.reload()
+    await expect(page.getByLabel('Resolution')).toHaveValue('Resolved')
+    await expect(page.getByRole('status')).toHaveText('0 responses')
+    await page.getByRole('button', { name: 'Clear filters' }).click()
+    await expect(page.getByRole('status')).toHaveText(route === 'evaluations' ? '20 responses' : '4 responses')
+  })
+}
