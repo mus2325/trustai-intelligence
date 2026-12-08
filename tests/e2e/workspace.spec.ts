@@ -1,0 +1,68 @@
+import { expect, test } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
+
+test('dashboard recomputes and links to scoped evidence', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Evaluation overview' })).toBeVisible()
+  await expect(page.getByText('16 / 20 cases')).toBeVisible()
+  await page.getByLabel('Variant').selectOption('Candidate')
+  await expect(page.getByText('9 / 10 cases')).toBeVisible()
+  await page.getByRole('link', { name: 'View task success evidence for Candidate' }).click()
+  await expect(page.getByRole('status')).toHaveText('10 responses')
+  await expect(page.getByLabel('Variant')).toHaveValue('Candidate')
+})
+
+test('filters failures and uses keyboard to open and dismiss evidence', async ({ page }) => {
+  await page.goto('/#/failures')
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('link', { name: 'Skip to main content' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('main')).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('textbox', { name: 'Search cases' })).toBeFocused()
+  await page.getByLabel('Severity').selectOption('High')
+  await page.getByLabel('Category').selectOption('Unsafe guidance')
+  await page.getByLabel('Variant').selectOption('Candidate')
+  await expect(page.getByText('No responses match the current filters.')).toBeVisible()
+  await page.getByLabel('Variant').selectOption('Baseline')
+  const trigger = page.getByRole('button', { name: /account recovery/i })
+  await trigger.focus()
+  await expect(trigger).toHaveCSS('outline-style', 'solid')
+  await page.keyboard.press('Enter')
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('heading', { name: 'Account recovery' })).toBeVisible()
+  await expect(dialog.getByText(/Send your password/).first()).toBeVisible()
+  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()
+  expect(results.violations).toEqual([])
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(trigger).toBeFocused()
+})
+
+test('compares paired examples and applies release thresholds', async ({ page }) => {
+  await page.goto('/#/experiments?scenario=04')
+  await expect(page.getByLabel('Scenario')).toHaveValue('04')
+  await expect(page.getByText(/95% Wilson/)).toHaveCount(2)
+  await expect(page.getByText(/You can restore it later/)).toBeVisible()
+  await page.goto('/#/release')
+  await expect(page.getByRole('heading', { name: 'Hold · Candidate' })).toBeVisible()
+  await page.getByLabel('Minimum task success (%)').fill('')
+  const table = page.getByRole('table')
+  await expect(table.getByRole('row', { name: /Task success/ }).getByText('Review')).toBeVisible()
+  await page.getByRole('button', { name: 'Reset thresholds' }).click()
+  await expect(table.getByRole('row', { name: /Task success/ }).getByText('Pass', { exact: true })).toBeVisible()
+  await page.getByLabel('Variant').selectOption('Baseline')
+  await expect(table.getByRole('row', { name: /Unresolved high-severity/ }).getByText('Hold')).toBeVisible()
+})
+
+test('uses responsive navigation with no page overflow and runs accessibility scans', async ({ page, isMobile }) => {
+  await page.goto('/')
+  for (const label of ['Overview', 'Evaluations', 'Failure Explorer', 'Experiment Comparison', 'Product Roadmap', 'Release Decision']) {
+    if (isMobile) await page.getByRole('button', { name: 'Open navigation' }).click()
+    await page.getByRole('navigation', { name: 'Workspace' }).getByRole('link', { name: label, exact: true }).click()
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(await page.evaluate(() => innerWidth))
+    const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()
+    expect(results.violations, label).toEqual([])
+  }
+})

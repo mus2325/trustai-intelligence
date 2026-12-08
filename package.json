@@ -1,0 +1,45 @@
+{
+  "name": "trustai-intelligence",
+  "version": "1.0.0",
+  "description": "A product management decision-support workspace for assessing AI response quality, understanding failure modes, prioritizing product improvements, and making evidence-based release decisions.",
+  "scripts": {
+    "test": "vitest run",
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "vite build",
+    "test:e2e": "playwright test",
+    "preview": "vite preview"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mus2325/trustai-intelligence.git"
+  },
+  "license": "MIT",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/mus2325/trustai-intelligence/issues"
+  },
+  "homepage": "https://github.com/mus2325/trustai-intelligence#readme",
+  "private": true,
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "dependencies": {
+    "@fluentui/react-components": "^9.75.3",
+    "lucide-react": "^1.88.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}

@@ -63,7 +63,56 @@ Implement on feature branches, test locally and open PRs against `main`. Do not 
 
 ## Local development
 
-Application scaffolding will be added in V1. Once present, follow the commands documented in `package.json`.
+Use Node.js 22.12 or newer.
+
+```sh
+npm install
+npm run dev
+```
+
+Open the local URL printed by Vite. The production build goes to `dist/` and can be served by any static host. Hash routes support deep links on hosts without route rewrites. No account, API key, model endpoint, or database is needed.
+
+```sh
+npm run typecheck
+npm test
+npm run build
+npx playwright install chromium
+npm run test:e2e
+```
+
+On a minimal Linux machine, install browser system dependencies with `npx playwright install --with-deps chromium`. GitHub Actions runs the same checks against a lockfile install.
+
+## Demo walkthrough
+
+1. **Overview** shows fixture quality signals for all responses or one variant. Follow the KPI links to their evidence scope.
+2. **Evaluations** opens the exact prompt, authored answer, reference, claim checks, and rubric judgments. The benchmark represents a support assistant for workspace members.
+3. **Failure Explorer** filters by severity, category, variant, and resolution. Filter selections and case detail are shareable in the URL.
+4. **Experiment Comparison** compares two illustrative prompt strategies on ten paired scenarios, with counts and task-success intervals.
+5. **Product Roadmap** connects severity, confidence, impact, and effort to specific evidence.
+6. **Release Decision** applies editable quality targets to a selected variant. Candidate starts on Hold because accessibility review is incomplete. Baseline has unresolved high-severity findings.
+
+## Reproducing the metrics
+
+Dataset v1.0.0 and Support response rubric 1.0 are in [src/fixtures.ts](src/fixtures.ts). The 20 responses are authored examples across 10 paired scenarios. Records include simulated human rubric judgments. Aggregation and release decisions use deterministic functions in [src/metrics.ts](src/metrics.ts).
+
+| Measure | Numerator | Denominator | All-fixture result |
+| --- | --- | --- | --- |
+| Task success | Passed task checks | Passed + failed task checks | 16 / 20 |
+| Groundedness | Supported checked factual claims | Checked factual claims on responses with references | 15 / 18 |
+| Evaluation coverage | Passed + failed rubric checks | All applicable checks, including pending checks | 97 / 98 |
+| High-severity risks | Responses with an unresolved high-severity finding | Responses in scope | 2 / 20 |
+
+Empty scope and applicable metrics without completed evidence read **Unknown**. Reference-free tasks are **N/A** for groundedness and excluded from applicable coverage. Safety and accessibility show review findings scoped to an example. Latency is unknown for all records. Comparison reports observed percentage-point differences and separate 95% Wilson intervals for task-success proportions.
+
+Default team policy requires zero open high-severity risks, full coverage, at least 90% task success, and at least 95% groundedness. High severity and incomplete coverage trigger Hold. Missing evidence, invalid thresholds, and quality shortfalls require Review unless a Hold already applies. Every gate must pass for Pass. Threshold changes are kept in memory for the current app session.
+
+## Verification and limitations
+
+- Vitest covers exact fixture totals, denominators, empty and non-applicable states, pending evidence, gate precedence, and record integrity.
+- Playwright checks Chromium desktop and mobile emulation, including filter combinations, score drill-down, paired comparisons, editable gates, navigation, keyboard focus, and automated axe checks across all six pages and the case drawer. This is scoped automated evidence, with no formal accessibility certification or screen reader compatibility claim.
+- Hand-selected examples and rubric judgments cannot establish actual model performance, causal gains, or representative failure rates. The app uses authored examples, so there are no observed users, live timings, or production release approvals.
+- [server/provider.ts](server/provider.ts) reserves a typed server-side capture boundary. It has no implementation or browser dependency.
+- [Desktop overview](docs/screenshots/overview.png), [failure detail](docs/screenshots/failure-detail.png), [release decision](docs/screenshots/release.png), and [mobile overview](docs/screenshots/mobile.png) show the fixture demo.
 
 ## Privacy and cost
 
