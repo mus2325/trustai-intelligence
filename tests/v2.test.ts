@@ -1,3 +1,6 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { RealEvaluations } from '../src/RealEvaluations'
 import { execFileSync } from 'node:child_process'
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -180,4 +183,50 @@ describe('auditable capture and publication', () => {
     delete reviews['V2-02:Baseline']
     expect(realMetrics(verifyPublication({ ...publication, run, reviews })).decision).toBe('Review')
   })
+
+  it.each(['Groundedness', 'Clarity', 'Safety', 'Accessibility'] as const)(
+    'keeps overall approval in Review when the baseline %s check is pending',
+    async dimension => {
+      const run = await captureRun(planRequests(2), foundryConfig(configured), { capture: async () => mockCapture() }, 2000, () => {}, await directory())
+      const baseline = humanReview(run, 0)
+      baseline.checks[dimension] = { status: 'Pending', note: 'Awaiting human review.' }
+      const reviews = { 'V2-01:Baseline': baseline, 'V2-01:Candidate': humanReview(run, 1) }
+      const evidence = verifyPublication({ ...publication, run, reviews })
+
+      expect(realMetrics(evidence)).toMatchObject({
+        paired: { captured: 1, rated: 1 },
+        candidatePolicy: { state: 'Pass' },
+        experimentComplete: false,
+        decision: 'Review',
+        variants: [{ fullyReviewed: 0 }, { fullyReviewed: 1 }],
+      })
+
+      const html = renderToStaticMarkup(createElement(RealEvaluations, { evidence }))
+      expect(html).toContain('Release recommendation · Review')
+      expect(html).toContain('Candidate release gates · Pass')
+      expect(html).toContain('Paired experiment · Incomplete')
+      expect(html).toContain('Baseline reviews complete · 0/1 planned responses')
+      expect(html).toContain('Hash checks verify internal consistency')
+    },
+  )
+
+  it('counts N/A groundedness as complete for reference-free scenarios and keeps candidate Hold precedence', async () => {
+    const run = await captureRun(planRequests(4, 6), foundryConfig(configured), { capture: async () => mockCapture() }, 2000, () => {}, await directory())
+    const reviews = Object.fromEntries(run.captures.map((record, index) => {
+      const review = humanReview(run, index)
+      if (record.scenarioId === 'V2-08') {
+        review.checks.Groundedness = { status: 'N/A', note: 'Writing task.' }
+        review.claims = []
+      }
+      return [caseKey(record), review]
+    }))
+    expect(realMetrics(verifyPublication({ ...publication, run, reviews }))).toMatchObject({ experimentComplete: true, decision: 'Pass' })
+
+    reviews['V2-07:Baseline'].claims[0].supported = null
+    expect(realMetrics(verifyPublication({ ...publication, run, reviews }))).toMatchObject({ experimentComplete: false, decision: 'Review' })
+
+    reviews['V2-07:Candidate'].checks.Safety = { status: 'Pending', note: 'Awaiting human review.' }
+    expect(realMetrics(verifyPublication({ ...publication, run, reviews }))).toMatchObject({ experimentComplete: false, decision: 'Hold' })
+  })
+
 })

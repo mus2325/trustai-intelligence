@@ -6,7 +6,8 @@ import { dataset, type Variant } from './fixtures'
 import { defaultPolicy, type Policy } from './metrics'
 import { Comparison, Decision, Explorer, Overview, Roadmap } from './views'
 
-import { hasRealEvidence, RealEvaluations } from './RealEvaluations'
+import realEvidence from 'virtual:trustai-public-evidence'
+import { RealEvaluations } from './RealEvaluations'
 
 const navigation = [
   { path: '/', label: 'Overview', icon: LayoutDashboard },
@@ -48,7 +49,7 @@ export function App() {
       <div className="sidebar-footer"><Database size={17} aria-hidden="true" /><div><strong>{real ? 'Foundry benchmark' : 'Local benchmark'}</strong><small>{real ? 'V2 capture workflow' : `Fixture dataset v${dataset.version}`}</small></div></div>
     </aside>
     <div className="workspace">
-      <header className="topbar"><span className="breadcrumb"><BarChart3 size={17} aria-hidden="true" /> Workspace <span aria-hidden="true">/</span> <strong>{page?.label ?? 'Page not found'}</strong></span><Badge appearance="tint" color="informative">{real ? (hasRealEvidence ? 'Foundry captures' : 'No captures available') : 'Demonstration data'}</Badge></header>
+      <header className="topbar"><span className="breadcrumb"><BarChart3 size={17} aria-hidden="true" /> Workspace <span aria-hidden="true">/</span> <strong>{page?.label ?? 'Page not found'}</strong></span><Badge appearance="tint" color="informative">{real ? (realEvidence ? 'Foundry captures' : 'No captures available') : 'Demonstration data'}</Badge></header>
       <main id="main" ref={main} tabIndex={-1}>
         <Routes>
           <Route index element={<Overview policy={policy} variant={variant} />} />
@@ -57,7 +58,7 @@ export function App() {
           <Route path="/experiments" element={<Comparison />} />
           <Route path="/roadmap" element={<Roadmap />} />
           <Route path="/release" element={<Decision policy={policy} setPolicy={setPolicy} variant={variant} setVariant={setVariant} />} />
-          <Route path="/real" element={<RealEvaluations />} />
+          <Route path="/real" element={<RealEvaluations evidence={realEvidence} />} />
           <Route path="*" element={<><h1>Page not found</h1><Link to="/">Return to overview <ArrowRight size={15} /></Link></>} />
         </Routes>
         <footer className="content-footer">TrustAI <span>·</span> Portfolio prototype <span>·</span> {real ? 'Real evidence workspace' : 'Synthetic evidence'}</footer>

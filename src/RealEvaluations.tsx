@@ -1,13 +1,10 @@
 import { Badge } from '@fluentui/react-components'
-import evidence from 'virtual:trustai-public-evidence'
 import { benchmark } from '../experiments/benchmark'
 import { caseKey, rubricDimensions, type PublishedEvidence } from '../experiments/evidence'
 import { metricValue } from './metrics'
 import { captureLabel, realMetrics } from './real-metrics'
 
-export const hasRealEvidence = evidence !== null
-
-export function RealEvaluations() {
+export function RealEvaluations({ evidence }: { evidence: PublishedEvidence | null }) {
   return <>
     <div className="page-heading"><h1>Real evaluations</h1><p>Review captured Microsoft Foundry responses separately from the V1 demonstration data.</p></div>
     {evidence ? <EvidenceRun evidence={evidence} /> : <section className="panel content-panel">
@@ -20,7 +17,7 @@ export function RealEvaluations() {
 
 function EvidenceRun({ evidence }: { evidence: PublishedEvidence }) {
   const { run, reviews, publication } = evidence
-  const { variants, paired, decision, incompleteRun, incompleteTaskPairs, gates } = realMetrics(evidence)
+  const { variants, paired, decision, incompleteRun, experimentComplete, plannedPerStrategy, candidatePolicy } = realMetrics(evidence)
   return <>
     <section className="panel content-panel">
       <div className="section-heading"><div><h2>{run.model} prompt comparison</h2><p>Foundry · Deployment {run.deployment} · Configured model version {run.deploymentVersion}</p></div>
@@ -42,14 +39,23 @@ function EvidenceRun({ evidence }: { evidence: PublishedEvidence }) {
       <p className="method-note">The small convenience sample and any missing pairs limit inference. These descriptive counts provide neither confidence intervals nor causal or population estimates. Latency includes the network and response read. Only provider-reported tokens are totaled. Dollar costs are unavailable.</p>
     </section>
     <section className="panel content-panel spaced">
-      <h2>Candidate release recommendation · {decision}</h2>
-      <p className="method-note">Demonstration team policy. Hold takes precedence for open high-severity risk or incomplete mandatory human checks. Review leaves approval pending. Pass requires complete planned capture, paired human task checks, and evidence for every candidate gate.</p>
-      {incompleteRun && <p>Capture evidence is incomplete or includes an abnormal finish. Resolve this before approval.</p>}
-      {incompleteTaskPairs && <p>One or more captured pairs still need human task checks.</p>}
-      <ul>{gates.map(gate => <li key={gate.title}><strong>{gate.title} · {gate.state}</strong> · {gate.measured} against {gate.threshold}. {gate.rationale}</li>)}</ul>
+      <h2>Release recommendation · {decision}</h2>
+      <p className="method-note">Pass requires both a complete paired experiment and passing candidate release gates. A candidate Hold takes precedence.</p>
+      <div className="spaced">
+        <h3>Paired experiment · {experimentComplete ? 'Complete' : 'Incomplete'}</h3>
+        <p>Full human reviews require all applicable rubric checks and groundedness claim checks for both strategies.</p>
+        <ul>{variants.map(variant => <li key={variant.strategy}>{variant.strategy} reviews complete · {variant.fullyReviewed}/{plannedPerStrategy} planned responses</li>)}</ul>
+        {incompleteRun && <p>Some planned captures are missing or ended abnormally.</p>}
+      </div>
+      <div className="spaced">
+        <h3>Candidate release gates · {candidatePolicy.state}</h3>
+        <p>These gates use candidate responses only. Hold flags a release blocker. Review leaves approval pending.</p>
+        <ul>{candidatePolicy.gates.map(gate => <li key={gate.title}><strong>{gate.title} · {gate.state}</strong> · {gate.measured} against {gate.threshold}. {gate.rationale}</li>)}</ul>
+      </div>
     </section>
     <section className="panel content-panel spaced">
       <h2>Captured response evidence</h2>
+      <p className="method-note">Hash checks verify internal consistency. Provider provenance is recorded and has no independent attestation.</p>
       <p className="method-note">Publication reviewed by {publication.reviewedBy} at <time>{publication.reviewedAt}</time>. Benchmark SHA-256 <code className="real-hash">{run.benchmarkHash}</code>.</p>
       {run.captures.map(capture => {
         const scenario = benchmark.scenarios.find(item => item.id === capture.scenarioId)!

@@ -31,6 +31,12 @@ export function realMetrics(evidence: PublishedEvidence) {
       )) as NonNullable<typeof review>['checks']
       return { reference, assessments, claims: review?.claims ?? [], failure: review?.finding ?? undefined, latencyMs: capture.latencyMs }
     })
+    const fullyReviewed = cases.filter(({ assessments, reference, claims }) =>
+      rubricDimensions.every(dimension => {
+        const { status } = assessments[dimension]
+        return dimension === 'Groundedness' && reference === null ? status === 'N/A' : status === 'Pass' || status === 'Fail'
+      }) && (reference === null || (claims.length > 0 && claims.every(claim => claim.supported !== null))),
+    ).length
     const metrics = summarize(cases)
     const latency = rows.map(record => record.latencyMs).sort((a, b) => a - b)
     const middle = Math.floor(latency.length / 2)
@@ -39,16 +45,17 @@ export function realMetrics(evidence: PublishedEvidence) {
       const reported = rows.flatMap(record => record[key] === null ? [] : [record[key]])
       return { total: reported.length ? reported.reduce((a, b) => a + b, 0) : null, reported: reported.length }
     }
-    return { strategy, captures: rows.length, metrics, medianMs, input: usage('inputTokens'), output: usage('outputTokens'), cases }
+    return { strategy, captures: rows.length, fullyReviewed, metrics, medianMs, input: usage('inputTokens'), output: usage('outputTokens'), cases }
   }
 
   const variants = strategies.map(variantMetrics)
   const candidate = variants[1]
   const policy = releaseDecision(candidate.cases, defaultPolicy)
   const incompleteRun = paired.captured < run.plannedScenarioIds.length || run.captures.some(capture => capture.finishReason !== 'stop')
-  const incompleteTaskPairs = paired.rated < paired.captured
-  const decision = policy.state === 'Pass' && (incompleteRun || incompleteTaskPairs) ? 'Review' : policy.state
-  return { paired, variants, decision, incompleteRun, incompleteTaskPairs, gates: policy.gates }
+  const plannedPerStrategy = run.plannedScenarioIds.length
+  const experimentComplete = !incompleteRun && variants.every(variant => variant.fullyReviewed === plannedPerStrategy)
+  const decision = policy.state === 'Pass' && !experimentComplete ? 'Review' : policy.state
+  return { paired, variants, decision, incompleteRun, experimentComplete, plannedPerStrategy, candidatePolicy: policy }
 }
 
 export function captureLabel(capture: Capture) {
