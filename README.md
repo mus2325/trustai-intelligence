@@ -123,3 +123,9 @@ Threshold changes are kept in memory for the current app session.
 ## Privacy and cost
 
 Do not commit credentials, tokens, real user conversations, or sensitive customer data. Azure costs are unverified; **do not provision billable resources or upgrade a subscription** until credit, quotas, and budget protections are confirmed.
+
+## V2 offline-first evaluation
+
+The [V2 benchmark](experiments/benchmark-v2.json) defines 30 fictional support scenarios and two paired prompt strategies for a future authorized Foundry run. Run `npm run benchmark` for a zero-call request and token-budget plan. Open **Real evaluations** for the separate captured-evidence view, which is empty in the standard build. The V1 pages continue to use labeled demonstration fixtures.
+
+The [Foundry evaluation runbook](docs/foundry-evaluation.md) covers schema and provenance, cost and request checks, capture, independent human scoring, publication review, and recovery. No live model outputs or measured evaluation results ship in the repository.

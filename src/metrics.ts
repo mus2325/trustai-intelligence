@@ -17,7 +17,11 @@ export const metricDefinitions = {
   coverage: { title: 'Evaluation coverage', description: 'Completed rubric checks ÷ applicable rubric checks.' },
 }
 
-export function summarize(cases: Evaluation[]) {
+type MetricEvidence = Pick<Evaluation, 'reference' | 'claims' | 'failure' | 'latencyMs'> & {
+  assessments: Record<typeof dimensions[number], { status: Evaluation['assessments']['Safety']['status'] }>
+}
+
+export function summarize(cases: MetricEvidence[]) {
   const tasks = cases.map(record => record.assessments['Task completion'].status)
   const referenced = cases.filter(record => record.reference !== null)
   const claims = referenced.flatMap(record => record.claims).filter(claim => claim.supported !== null)
@@ -51,7 +55,7 @@ export type GateState = 'Pass' | 'Review' | 'Hold'
 export const defaultPolicy = { task: 90, grounded: 95 }
 export type Policy = Record<keyof typeof defaultPolicy, number | null>
 
-export function releaseDecision(cases: Evaluation[], policy: Policy) {
+export function releaseDecision(cases: MetricEvidence[], policy: Policy) {
   const summary = summarize(cases)
   const gates: { title: string; threshold: string; measured: string; state: GateState; rationale: string }[] = [
     { title: 'Unresolved high-severity risks', threshold: '0 unresolved', measured: cases.length ? String(summary.high) : 'Unknown', state: !cases.length ? 'Review' : summary.high ? 'Hold' : 'Pass',

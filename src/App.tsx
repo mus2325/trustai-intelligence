@@ -6,6 +6,8 @@ import { dataset, type Variant } from './fixtures'
 import { defaultPolicy, type Policy } from './metrics'
 import { Comparison, Decision, Explorer, Overview, Roadmap } from './views'
 
+import { hasRealEvidence, RealEvaluations } from './RealEvaluations'
+
 const navigation = [
   { path: '/', label: 'Overview', icon: LayoutDashboard },
   { path: '/evaluations', label: 'Evaluations', icon: ListChecks },
@@ -13,6 +15,7 @@ const navigation = [
   { path: '/experiments', label: 'Experiment Comparison', icon: FlaskConical },
   { path: '/roadmap', label: 'Product Roadmap', icon: Map },
   { path: '/release', label: 'Release Decision', icon: ShieldCheck },
+  { path: '/real', label: 'Real evaluations', icon: Database },
 ]
 
 export function App() {
@@ -22,6 +25,7 @@ export function App() {
   const [expanded, setExpanded] = useState(false)
   const [policy, setPolicy] = useState<Policy>(defaultPolicy)
   const [variant, setVariant] = useState<Variant>('Candidate')
+  const real = location.pathname === '/real'
   const page = navigation.find(item => item.path === location.pathname)
 
   useEffect(() => {
@@ -41,10 +45,10 @@ export function App() {
         <span className="nav-heading">Workspace</span>
         {navigation.map(({ path, label, icon: Icon }) => <NavLink key={path} to={path} end onClick={() => setExpanded(false)}><Icon size={18} aria-hidden="true" />{label}</NavLink>)}
       </nav>
-      <div className="sidebar-footer"><Database size={17} aria-hidden="true" /><div><strong>Local benchmark</strong><small>Fixture dataset v{dataset.version}</small></div></div>
+      <div className="sidebar-footer"><Database size={17} aria-hidden="true" /><div><strong>{real ? 'Foundry benchmark' : 'Local benchmark'}</strong><small>{real ? 'V2 capture workflow' : `Fixture dataset v${dataset.version}`}</small></div></div>
     </aside>
     <div className="workspace">
-      <header className="topbar"><span className="breadcrumb"><BarChart3 size={17} aria-hidden="true" /> Workspace <span aria-hidden="true">/</span> <strong>{page?.label ?? 'Page not found'}</strong></span><Badge appearance="tint" color="informative">Demonstration data</Badge></header>
+      <header className="topbar"><span className="breadcrumb"><BarChart3 size={17} aria-hidden="true" /> Workspace <span aria-hidden="true">/</span> <strong>{page?.label ?? 'Page not found'}</strong></span><Badge appearance="tint" color="informative">{real ? (hasRealEvidence ? 'Foundry captures' : 'No captures available') : 'Demonstration data'}</Badge></header>
       <main id="main" ref={main} tabIndex={-1}>
         <Routes>
           <Route index element={<Overview policy={policy} variant={variant} />} />
@@ -53,9 +57,10 @@ export function App() {
           <Route path="/experiments" element={<Comparison />} />
           <Route path="/roadmap" element={<Roadmap />} />
           <Route path="/release" element={<Decision policy={policy} setPolicy={setPolicy} variant={variant} setVariant={setVariant} />} />
+          <Route path="/real" element={<RealEvaluations />} />
           <Route path="*" element={<><h1>Page not found</h1><Link to="/">Return to overview <ArrowRight size={15} /></Link></>} />
         </Routes>
-        <footer className="content-footer">TrustAI V1 <span>·</span> Portfolio prototype <span>·</span> Synthetic evidence</footer>
+        <footer className="content-footer">TrustAI <span>·</span> Portfolio prototype <span>·</span> {real ? 'Real evidence workspace' : 'Synthetic evidence'}</footer>
       </main>
     </div>
   </div>

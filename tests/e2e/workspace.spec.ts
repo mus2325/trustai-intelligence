@@ -57,7 +57,7 @@ test('compares paired examples and applies release thresholds', async ({ page })
 
 test('uses responsive navigation with no page overflow and runs accessibility scans', async ({ page, isMobile }) => {
   await page.goto('/')
-  for (const label of ['Overview', 'Evaluations', 'Failure Explorer', 'Experiment Comparison', 'Product Roadmap', 'Release Decision']) {
+  for (const label of ['Overview', 'Evaluations', 'Failure Explorer', 'Experiment Comparison', 'Product Roadmap', 'Release Decision', 'Real evaluations']) {
     if (isMobile) await page.getByRole('button', { name: 'Open navigation' }).click()
     await page.getByRole('navigation', { name: 'Workspace' }).getByRole('link', { name: label, exact: true }).click()
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
@@ -116,3 +116,17 @@ for (const route of ['evaluations', 'failures']) {
     await expect(page.getByRole('status')).toHaveText(route === 'evaluations' ? '20 responses' : '4 responses')
   })
 }
+
+
+test('keeps the offline Real evaluations workspace empty and V1 results labeled', async ({ page }) => {
+  await page.goto('/#/real')
+  await expect(page.getByRole('heading', { name: 'Real evaluations', exact: true })).toBeVisible()
+  await expect(page.getByText('No captures available', { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'No validated captures available' })).toBeVisible()
+  await expect(page.getByText(/30 fictional scenarios/)).toBeVisible()
+  await expect(page.getByRole('table')).toHaveCount(0)
+  await expect(page.getByText('16 / 20 cases')).toHaveCount(0)
+  await page.goto('/')
+  await expect(page.getByText('Demonstration data', { exact: true })).toBeVisible()
+  await expect(page.getByText('16 / 20 cases')).toBeVisible()
+})
