@@ -159,3 +159,7 @@ vite.config.ts.timestamp-*
 # Browser test output
 playwright-report/
 test-results/
+
+# Private captures and explicitly staged publication
+.trustai/
+experiments/public-capture.json

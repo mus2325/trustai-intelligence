@@ -137,3 +137,5 @@ blockquote { margin: 7px 0; white-space: pre-wrap; border-left: 3px solid #82b7a
 .variant-notes { margin: 0 0 14px; }
 .variant-notes article { background: #f5f9f7; }
 .variant-notes p { margin-top: 3px; color: #506365; }
+
+.real-hash { overflow-wrap: anywhere; }
